@@ -51,3 +51,4 @@ export const getDocuments = () =>
   api.get('/api/documents');
 
 export const deleteDocument = (id) =>
+  api.delete(`/api/documents/${id}`);
