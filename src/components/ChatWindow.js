@@ -1,7 +1,7 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { askQuestion, getChatHistory,
          uploadPdf, getDocuments } from "../services/api";
-import { Send, Upload, FileText, X } from "lucide-react";
+import { Send, Upload, FileText } from "lucide-react";
 import toast from "react-hot-toast";
 import { v4 as uuidv4 } from "uuid";
 
@@ -16,31 +16,23 @@ export default function ChatWindow({ sessionId, onSessionCreate }) {
   const bottomRef = useRef(null);
   const fileRef = useRef(null);
 
-  useEffect(() => {
-    if (sessionId) loadHistory();
-    else setMessages([]);
-  }, [sessionId]);
+  const loadHistory = useCallback(async () => {
+     try {
+       const res = await getChatHistory(sessionId);
+       setMessages(res.data.map(m => ({
+         role: m.role.toLowerCase(),
+         content: m.content
+       })));
+     } catch (err) {
+       console.error(err);
+     }
+   }, [sessionId]);
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
-
-  useEffect(() => {
-    loadDocuments();
-  }, []);
-
-  const loadHistory = async () => {
-    try {
-      const res = await getChatHistory(sessionId);
-      setMessages(res.data.map(m => ({
-        role: m.role.toLowerCase(),
-        content: m.content
-      })));
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
+   useEffect(() => {
+     if (sessionId) loadHistory();
+     else setMessages([]);
+   }, [sessionId, loadHistory]);
+   
   const loadDocuments = async () => {
     try {
       const res = await getDocuments();
