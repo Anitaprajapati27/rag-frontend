@@ -17,22 +17,31 @@ export default function ChatWindow({ sessionId, onSessionCreate }) {
   const fileRef = useRef(null);
 
   const loadHistory = useCallback(async () => {
-     try {
-       const res = await getChatHistory(sessionId);
-       setMessages(res.data.map(m => ({
-         role: m.role.toLowerCase(),
-         content: m.content
-       })));
-     } catch (err) {
-       console.error(err);
-     }
-   }, [sessionId]);
+    try {
+      const res = await getChatHistory(sessionId);
+      setMessages(res.data.map(m => ({
+        role: m.role.toLowerCase(),
+        content: m.content,
+        relatedQuestions: []
+      })));
+    } catch (err) {
+      console.error(err);
+    }
+  }, [sessionId]);
 
-   useEffect(() => {
-     if (sessionId) loadHistory();
-     else setMessages([]);
-   }, [sessionId, loadHistory]);
-   
+  useEffect(() => {
+    if (sessionId) loadHistory();
+    else setMessages([]);
+  }, [sessionId, loadHistory]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  useEffect(() => {
+    loadDocuments();
+  }, []);
+
   const loadDocuments = async () => {
     try {
       const res = await getDocuments();
@@ -59,10 +68,14 @@ export default function ChatWindow({ sessionId, onSessionCreate }) {
     try {
       const res = await askQuestion(question, currentSessionId);
 
-      // Replace typing indicator with real answer
+      // Replace typing indicator with real answer + related questions
       setMessages(prev => [
         ...prev.filter(m => !m.typing),
-        { role: "assistant", content: res.data.answer }
+        {
+          role: "assistant",
+          content: res.data.answer,
+          relatedQuestions: res.data.relatedQuestions || []
+        }
       ]);
 
       if (!sessionId) onSessionCreate(currentSessionId);
@@ -165,7 +178,57 @@ export default function ChatWindow({ sessionId, onSessionCreate }) {
                   <div className="typing-dot" />
                 </div>
               ) : (
-                msg.content
+                <>
+                  {/* Answer text */}
+                  {msg.content}
+
+                  {/* Related Questions */}
+                  {msg.role === "assistant" &&
+                   msg.relatedQuestions &&
+                   msg.relatedQuestions.length > 0 && (
+                    <div style={{
+                      marginTop: "12px",
+                      paddingTop: "12px",
+                      borderTop: "1px solid rgba(255,255,255,0.1)"
+                    }}>
+                      <p style={{
+                        fontSize: "12px",
+                        color: "#888",
+                        marginBottom: "8px"
+                      }}>
+                        💡 You might also ask:
+                      </p>
+                      {msg.relatedQuestions.map((q, idx) => (
+                        <button
+                          key={idx}
+                          onClick={() => setInput(q)}
+                          style={{
+                            display: "block",
+                            width: "100%",
+                            textAlign: "left",
+                            padding: "6px 10px",
+                            marginBottom: "4px",
+                            background: "rgba(102,126,234,0.1)",
+                            border: "1px solid rgba(102,126,234,0.3)",
+                            borderRadius: "8px",
+                            color: "#667eea",
+                            fontSize: "12px",
+                            cursor: "pointer",
+                            transition: "background 0.2s"
+                          }}
+                          onMouseOver={e =>
+                            e.target.style.background =
+                            "rgba(102,126,234,0.25)"}
+                          onMouseOut={e =>
+                            e.target.style.background =
+                            "rgba(102,126,234,0.1)"}
+                        >
+                          → {q}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </div>
